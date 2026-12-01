@@ -1,0 +1,66 @@
+---
+title: "Análisis de la base de datos `fishfood`"
+author:
+    - Pablo Rogelio Ramírez Alferes
+    - Samantha Pueblas
+    - Fernando Arriaga
+lang: es
+bibliography: referencias.bib
+bibliographystyle: apa
+nocite: |
+    @palomares1989multiple
+format:
+    pptx: default
+---
+
+# Introducción
+
+## ¿Qué es?
+
+La base de datos `fishfood` contiene los datos de 33 tipos de peces tropicales y agua templada acerca de sus características y su alimentación.
+
+## Objetivo
+
+El objetivo es el poder estudiar el consumo de comida de varios peces con el propósito de usar el modelo en estudio de bioenergía y modelar bioecosistemas.
+
+## Variables
+
+
+::: {.list-table}
+
+- - Nombre
+  - Descripción
+  - Tipo
+
+- - `Species`
+  - La especie del pez
+  - Cadena de texto
+
+- - `MaxWt`
+  - El peso medio de especímentes extremadamente viejos (g)
+  - Numérico
+
+- - `Temp`
+  - La temperatua media del hábitat natural de la especie (°C)
+  - Numérico
+
+- - `AR`
+  - La proporción de aspecto del pez (adimensional).
+  - Numérico
+
+- - `Food`
+  - El tipo de comida del pez. `C` si es carnívoro y `H` si es herbívoro.
+  - Factor
+
+- - `FoodCon`
+  - El consumo diario de comida del pez como un procentaje de su biomasa (adimensional).
+  - Numérico
+
+:::
+
+
+
+## Referencias
+
+::: {.refs}
+:::

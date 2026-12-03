@@ -2,7 +2,7 @@
 title: "Análisis de la base de datos `fishfood`"
 author:
     - Pablo Rogelio Ramírez Alferes
-    - Samantha Pueblas
+    - Samantha Florencia Pueblas Sánchez
     - Fernando Arriaga
 documentclass: article
 pdf-engine: xelatex
@@ -13,6 +13,7 @@ nocite: |
     @palomares1989multiple
 table-of-contents: true
 format: pdf
+
 ---
 
 # Introducción
@@ -53,7 +54,164 @@ La siguiente es una tabla de todas las variables encontradas en la base de datos
 
 :::
 
+# Estadística Descriptiva, gráficas y/o tablas correspondientes
+
+```{r}
+#| message: false
+#| warning: false
+library(GLMsData)
+library(ggplot2)
+library(GGally)
+library(corrplot)
+library(lmtest)
+library(car)
+
+data("fishfood", package = "GLMsData")
+
+anyNA(fishfood)
+colSums(is.na(fishfood))
+sum(is.na(fishfood))
+
+summary(fishfood)
+
+```
+
+Primero revisamos si al df le faltan valores, en este caso nos dice que no encuentra ningún dato faltante. Después trabajamos con la función summary para ver las estadísticas descriptivas `MaxWt`, `Temp`, `AR`, `FoodCon`, al ser variables numéricas nos arrojan las estadísticas y en el caso de `Food` nos arroja el conteo de Herbívoros  y Carnívoros.
+
+## Análisis univariado:
+
+Comenzamos calculando la matriz de correlación y la de Dispersión para ver que relaciones tiene $Y$ contra las otras variables a ser candidatas para $X$.
+
+```{r}
+#| message: false
+#| fig-width: 8
+#| fig-height: 7
+#| out-width: "95%"
+library(GGally)
+library(ggplot2)
+library(corrplot)
+library(lmtest)
+library(GLMsData)
+
+
+library(corrplot)
+
+datos_num <- fishfood[sapply(fishfood, is.numeric)]
+matriz_cor <- round(cor(datos_num, use = "complete.obs"), 2)
+print(matriz_cor)
+
+
+
+corrplot(
+  matriz_cor,
+  method = "color",      # Rellena los cuadros con color
+  addCoef.col = "black", # Agrega los valores numéricos en negro
+  number.cex = 0.8,      # Tamaño de los números
+  tl.col = "black",      # Color de las etiquetas de variables
+  tl.srt = 45            # Rota los nombres superiores 45 grados
+)
+
+
+
+```
+
+```{r}
+#| label: fig-matriz-dispersion
+#| fig-cap: "Matriz de dispersión y correlaciones de Pearson"
+#| fig-width: 10
+#| fig-height: 9
+#| out-width: "100%"
+
+library(GGally)
+library(ggplot2)
+
+pairs(datos_num, 
+      main = "Matriz de Dispersión", 
+      pch = 19, 
+      col = rgb(0, 0, 1, 0.5)) 
+
+```
+
+Podemos ver en la matriz de dispersión, que `FoodCon` vs. `MaxWt` podemos ver que casi todos los puntos están pegados al 0 pero existe un outlier bastante grande, revisamos el outlier y nos dice que se trata de la especie Thunnus thynnus que si es mucho más pesada que las otras.
+
+```{r}
+fishfood[which.max(fishfood$MaxWt), ]
+```
+
+Para `FodCon` vs `Temp` A temperaturas bajas (10–15 °C) el consumo de alimento se mantiene bajo; en cambio, alrededor de los 25 °C los valores suben y se dispersan más. Ya para concluir `FodCon`vs `AR`La mayoría de los datos se concentran entre AR = 1 y 4, donde ocurren los consumos más altos, mientras que hay dos puntos atípicos cerca de AR = 9–10 con consumo bajo. Además viendo la impresión de la consola este outlier coincide.
+
+Estos outliers si nos van a causar problema pues en la matriz de correlación podemos ver que justo esas dos variables son las que tienen correlación cercana a 0.
+
+
 # Revisión de supuestos
+Para revisar los supuestos vamos a hacer el ajuste con el Modelo de Regresión Lineal Multiple
+```{r}
+#| fig-width: 10
+#| fig-height: 9
+#| out-width: "100%"
+
+modelo_base <- lm(
+  FoodCon ~ MaxWt + Temp + AR + Food,
+  data = fishfood
+)
+
+summary(modelo_base)
+confint(modelo_base)
+
+# Diagnóstico de residuales
+par(mfrow = c(2, 2))
+plot(modelo_base)
+par(mfrow = c(1, 1))
+
+# Pruebas de supuestos
+shapiro.test(residuals(modelo_base))
+lmtest::bptest(modelo_base)
+car::vif(modelo_base)
+
+
+```
+
+Vamos analizando los supuestos uno por uno: 
+Para la linealidad en la gráfica de residual vs fitted vemos que los residuales no se distribuyen de forma aleatoria sino que forman unas curvas y la linea roja de tendencia no queda exactamente horizontal.
+Para la normalidad de los residuos, tampoco la cumple el modelo se viola la normalidad, con esto podemos ver que no esta bien ajustado este modelo y debemos hacer transformaciones.
+
+# Modelo de Regresión lineal Multiple
+
+De forma natural por la asimetría de los datos y las escalas tan diferentes usamos la transformación logarítmica para los datos. La temperatura la dejamos igual para no hacer estas diferencias tan pequeñas.
+```{r}
+#| fig-width: 10
+#| fig-height: 9
+#| out-width: "100%"
+
+modelo_log <- lm(log10(FoodCon) ~ log10(MaxWt) + Temp + log10(AR) + Food, data = fishfood)
+summary(modelo_log)
+
+par(mfrow = c(2, 2))
+plot(modelo_log)
+par(mfrow = c(1, 1))
+
+mean(residuals(modelo_log))
+shapiro.test(residuals(modelo_log))
+lmtest::bptest(modelo_log)
+car::vif(modelo_log)
+
+
+```
+Ahora si revisemos los supuestos para este modelo: 
+
+Media cero: El valor de la esperanza de los residuales es muy pequeño con 18 ceros antes del primer decimal. 
+
+Linealidad: en la gráfica de residuals vs fitted notamos que se puede ver los puntos alrededor sin ningún patrón aparente y la linea roja esta mucho más derecha en comparación con la gráfica anterior. 
+
+Normalidad de residuos: este era uno de los problemas más grandes del análisis pasado y con este modelo ya se resuelve, pues por la prueba Shapiro-Wilk presenta un p-values de 0.2502. El Q-Q plot solo falla en las colas pero presenta una buena imagen.
+
+Homocedasticidad: Para ver que la varianza de los errores sea constante usamos la prueba Breusch-Pagan como cumple ($p > 0.05$; varianza constante).
+
+Multicolinealidad : ocurre cuando dos o más variables independientes están fuertemente correlacionadas entre sí, para probar que esto no pasa usamos la prueba VIF (Factor de Inflación de la Varianza), nos dice que tiene correlación aceptable si está entre 1 y 5, y todas las variables independientes los están.
+
+
+
+
 
 # Referencias
 

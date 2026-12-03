@@ -7,6 +7,7 @@ author:
 documentclass: article
 pdf-engine: xelatex
 lang: es
+syntax-highlighting: github-dark
 bibliography: referencias.bib
 bibliographystyle: apa
 nocite: |
@@ -143,7 +144,7 @@ Ya para concluir `FodCon`vs `AR`La mayoría de los datos se concentran entre 1 y
 Estos outliers si nos van a causar problema pues en la matriz de correlación podemos ver que justo esas dos variables son las que tienen correlación cercana a 0, es decir no hay relación lineal clara.
 
 
-# Revisión de supuestos
+# Modelo de Regresión Lineal Múltiple
 Para comenzar y ver en que estamos fallando hacemos el ajuste ajuste con el Modelo de Regresión Lineal Multiple.
 ```{r}
 #| fig-width: 10
@@ -167,8 +168,6 @@ par(mfrow = c(1, 1))
 shapiro.test(residuals(modelo_base))
 lmtest::bptest(modelo_base)
 car::vif(modelo_base)
-
-
 ```
 
 Vamos analizando los supuestos uno por uno: 
@@ -178,7 +177,7 @@ Para la normalidad de los residuos, tampoco la cumple, el modelo viola la normal
 
 Desde el análisis la matriz de dispersión nos está diciendo que variables son las problemáticas, en este caso serían `MaxWt`y `AR`, pues tienen escalas diferentes y esos datos atípicos están causando los problemas
 
-# Modelo de Regresión lineal Multiple
+## Corrección
 
 De forma natural por la asimetría de los datos y las escalas tan diferentes usamos la transformación logarítmica para los datos. La temperatura la dejamos igual para no hacer estas diferencias tan pequeñas. (Cabe recalcar que R tomó la variable `Food`, y esta se hace una indicadora.)
 ```{r}
@@ -202,21 +201,132 @@ car::vif(modelo_log)
 ```
 Ahora si revisemos los supuestos para este modelo: 
 
-Media cero: El valor de la esperanza de los residuales es muy pequeño con 18 ceros antes del primer decimal. 
+- **Media cero**: El valor de la esperanza de los residuales es muy pequeño con 18 ceros antes del primer decimal. 
 
-Linealidad: en la gráfica de residuals vs fitted notamos que se puede ver los puntos alrededor sin ningún patrón aparente y la linea roja esta mucho más derecha en comparación con la gráfica anterior. 
+- **Linealidad**: en la gráfica de residuals vs fitted notamos que se puede ver los puntos alrededor sin ningún patrón aparente y la linea roja esta mucho más derecha en comparación con la gráfica anterior. 
 
-Normalidad de residuos: este era uno de los problemas más grandes del análisis pasado y con este modelo ya se resuelve, pues por la prueba Shapiro-Wilk presenta un p-values de 0.2502. El Q-Q plot solo falla en las colas pero presenta una buena imagen.
+- **Normalidad de residuos**: este era uno de los problemas más grandes del análisis pasado y con este modelo ya se resuelve, pues por la prueba Shapiro-Wilk presenta un p-values de 0.2502. El Q-Q plot solo falla en las colas pero presenta una buena imagen.
 
-Homocedasticidad: Para ver que la varianza de los errores sea constante usamos la prueba Breusch-Pagan como cumple ($p > 0.05$; varianza constante).
+- **Homocedasticidad**: Para ver que la varianza de los errores sea constante usamos la prueba Breusch-Pagan como cumple ($p > 0.05$; varianza constante).
 
-Multicolinealidad : ocurre cuando dos o más variables independientes están fuertemente correlacionadas entre sí, para probar que esto no pasa usamos la prueba VIF (Factor de Inflación de la Varianza), nos dice que tiene correlación aceptable si está entre 1 y 5, y todas las variables independientes los están.
+- **Multicolinealidad**: ocurre cuando dos o más variables independientes están fuertemente correlacionadas entre sí, para probar que esto no pasa usamos la prueba VIF (Factor de Inflación de la Varianza), nos dice que tiene correlación aceptable si está entre 1 y 5, y todas las variables independientes los están.
 
-# Pruebas de Bondad de Ajuste
+## Pruebas de Bondad de Ajuste
+
+# Modelo GLM
+
+Ahora, como un extra, vamos a ajustar un modelo lineal generalizado. Ya que la variable respuesta (`FoodCon`) es estrictamente positiva, usaremos la distribución Gamma como la distribución de `FoodCon`. Haciendo un símil con el modelo lineal anterior, usaremos la función liga logarítmica y haremos la misma transformación a las variables aleatorias. Entonces nuestro modelo es de la forma
+
+$$
+\begin{aligned}
+\ln(\mathbb{E}[\mathtt{FoodCon}])&=\begin{gathered}
+\beta_0+\beta_1\log(\mathtt{MaxWt})\\\mathop+\beta_2 \mathtt{Temp} + \beta_3\log(\mathtt{AR})\\
+\mathop+\beta_4\mathbb{I}_{\mathtt{Food}\mathop=\mathtt{H}}
+\end{gathered}&\mathtt{FoodCon}\sim\text{G}(\mu,\nu)
+\end{aligned}
+$$
+
+```{r}
+#| label: glm.ajustar
+#| include: FALSE
+
+library(multcomp)
+library(DHARMa)
+
+modelo.glm <- glm(
+  FoodCon ~ log10(MaxWt) +
+  Temp + log10(AR) + Food,
+  data = fishfood,
+  family = Gamma(link = "log")
+)
+
+```
 
 
+Ajustando el modelo obtenemos que los coeficientes deben de ser:
+
+$$
+\ln(\mathbb{E}[\mathtt{FoodCon}])=`r round(coef(modelo.glm)[1],3)` `r round(coef(modelo.glm)[2],3)`\log(\mathtt{MaxWt})+`r round(coef(modelo.glm)[3],3)`\mathtt{Temp}+`r round(coef(modelo.glm)[4],3)`\log(\mathtt{AR})+`r round(coef(modelo.glm)[5],3)`\mathbb{I}_{\mathtt{Food}\mathop=\mathtt{H}}
+$$
+
+Queda ver si el modelo puede modelar de buena forma el consumo diario de los peces. Para ello vamos a usar el paquete `DHARMa`. Lo que hace el paquete es simular los residuales del modelo GLM y los compara con los residuales obtenidos de los datos originales. Obteniendo las siguientes dos gráficas.
 
 
+```{r}
+#| label: gl.verificacion
+#| echo: FALSE
+
+glm.res <- simulateResiduals(modelo.glm)
+
+plot(glm.res)
+
+```
+
+La primera gráfica muestra cómo se distribuyen los residuales teóricos conforme a los observados. Podemos ver que el QQ-Plot y el test Kolmogorov-Smirnov nos muestran que los residuales se comportan como lo esperado. La segunda gráfica igual nos muestra los residuale predichos y observados. Si es plausible usar el modelo, la segunda gráfica debe mostrar a estos puntos repartidos uniformemente por el cuadrado unitario. A pesar de que las líneas guía muestren desviaciones, el paquete `DHARMa` no detecta problemas significativos.
+
+Ya que el modelo es un GLM, no podemos presentar una tabla de varianza ANOVA como tal. Sin embargo, presentaré la prueba de hipótesis:
+
+$$
+\begin{aligned}
+H_0&:\beta_i=0\ \forall i=1,\dots,4&H_a&:\exists \beta_i,\ \beta_i\neq 0
+\end{aligned}
+$$
+
+Es decir, se probará que existe linealidad en el modelo. Para ello usaremos el paquete `multcomp`, hecho para trabajar con pruebas de hipótesis simultáneas.
+
+
+```{r}
+#| label: glm.linealidad
+#| output: FALSE
+
+glm.test1 <- glht(
+  modelo.glm,
+  linfct = cbind(0,diag(rep(1,times = 4))),
+  rhs = c(0,0,0,0)
+)
+
+glm.test2 <- glht(
+  modelo.glm,
+  linfct = diag(rep(1,times = 5))
+)
+
+glm.test1.p.value <- as.numeric(
+    summary(glm.test1, test=Ftest())$test$pvalue
+  )
+
+glm.confint <- confint(glm.test2, level = 0.95)
+
+```
+
+Con este paquete obtenemos que el p-value de la prueba es `r glm.test1.p.value`, y como es menor a 0.05, rechazamos la hipótesis nula, concluyendo que existe linealidad. Además podemos obtener los intervalos de confianza simultáneos, los cuales son:
+
+
+```{r}
+#| label: glm.confint
+#| echo: FALSE
+#| warning: FALSE
+#| message: FALSE
+
+library(kableExtra)
+library(purrr)
+
+intervalos.confianza <- glm.confint$confint
+rownames(intervalos.confianza) <- map(
+  colnames(modelo.glm$model),
+  function(x){paste(r"(\texttt{)",x,"}")}
+)
+colnames(intervalos.confianza) <- c(
+  "\\textbf{Estimado}",
+  "\\textbf{Límite inferior}",
+  "\\textbf{Límite superior}"
+)
+
+intervalos.confianza %>% kable(format = "pandoc", booktabs = TRUE)
+```
+
+## Comparación entre ambos modelos
+
+Podemos comparar ambos modelos
 
 # Referencias
 

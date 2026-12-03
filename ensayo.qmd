@@ -11,7 +11,7 @@ syntax-highlighting: github-dark
 bibliography: referencias.bib
 bibliographystyle: apa
 nocite: |
-    @palomares1989multiple
+    @.
 table-of-contents: true
 format: pdf
 
@@ -19,43 +19,30 @@ format: pdf
 
 # Introducción
 
+La base de datos `fishfood` en la paquetería `GLMData` contiene los datos de 33 tipos de peces, variando su peso máximo, tipo de alimentación, entre otros. El objetivo del estudio es el estimar el consumo de comida como porcentaje de su biomasa, un parámetro útil en las áreas de manejo de pesca y biología, así como para modelar cadenas tróficas en ecosistemas.
+
+En este artículo intenta replicar el artículo @palomares1989multiple. En la primera sección se hace un análisis de la base de datos, en la segunda se ajusta un modelo de regresión lineal múltiple y se revisan los supuestos. Finalmente, se ajusta un modelo lineal generalizado, se revisan sus supuestos y se comparan ambos modelos con el método de $R^2$ y AIC.
+
 ## Variables
 
 La siguiente es una tabla de todas las variables encontradas en la base de datos: 
 
-::: {.list-table}
+```{=latex}
+\begin{tabular}{lp{5cm}c}
+\hline
+\textbf{Nombre} & \textbf{Descripción} & \textbf{Tipo} \\
+\hline
+\texttt{Species} & La especie del pez & Cadena de texto \\
+\texttt{MaxWt} & El peso medio de especímenes extremadamente viejos (g) & Numérico \\
+\texttt{Temp} & La temperatura media del hábitat natural de la especie (°C) & Numérico \\
+\texttt{AR} & La proporción de aspecto del pez (adimensional). & Numérico \\
+\texttt{Food} & El tipo de comida del pez. \texttt{C} si es carnívoro y \texttt{H} si es herbívoro. & Factor \\
+\texttt{FoodCon} & El consumo diario de comida del pez como un porcentaje de su biomasa (adimensional). & Numérico \\
+\hline
+\end{tabular}
+``` 
 
-- - *Nombre*
-  - *Descripción*
-  - *Tipo*
-
-- - `Species`
-  - La especie del pez
-  - Cadena de texto
-
-- - `MaxWt`
-  - El peso medio de especímentes extremadamente viejos (g)
-  - Numérico
-
-- - `Temp`
-  - La temperatua media del hábitat natural de la especie (°C)
-  - Numérico
-
-- - `AR`
-  - La proporción de aspecto del pez (adimensional).
-  - Numérico
-
-- - `Food`
-  - El tipo de comida del pez. `C` si es carnívoro y `H` si es herbívoro.
-  - Factor
-
-- - `FoodCon`
-  - El consumo diario de comida del pez como un procentaje de su biomasa (adimensional).
-  - Numérico
-
-:::
-
-# Estadística Descriptiva, gráficas y/o tablas correspondientes
+## Estadística Descriptiva, gráficas y/o tablas correspondientes
 
 ```{r}
 #| message: false
@@ -77,7 +64,7 @@ summary(fishfood)
 
 ```
 
-Primero revisamos si al df le faltan valores, en este caso nos dice que no encuentra ningún dato faltante. Después trabajamos con la función summary para ver las estadísticas descriptivas `MaxWt`, `Temp`, `AR`, `FoodCon`, al ser variables numéricas nos arrojan las estadísticas y en el caso de `Food` nos arroja el conteo de Herbívoros  y Carnívoros. 
+Primero revisamos si a la base de datos le faltan valores. En este caso nos dice que no encuentra ningún dato faltante. Después trabajamos con la función summary para ver las estadísticas descriptivas `MaxWt`, `Temp`, `AR`, `FoodCon`, al ser variables numéricas nos arrojan las estadísticas y en el caso de `Food` nos arroja el conteo de Herbívoros  y Carnívoros. 
 
 ## Análisis univariado:
 
@@ -249,6 +236,16 @@ $$
 \ln(\mathbb{E}[\mathtt{FoodCon}])=`r round(coef(modelo.glm)[1],3)` `r round(coef(modelo.glm)[2],3)`\log(\mathtt{MaxWt})+`r round(coef(modelo.glm)[3],3)`\mathtt{Temp}+`r round(coef(modelo.glm)[4],3)`\log(\mathtt{AR})+`r round(coef(modelo.glm)[5],3)`\mathbb{I}_{\mathtt{Food}\mathop=\mathtt{H}}
 $$
 
+El output del ajuste es
+
+
+```{r}
+#| label: glm.summary
+#| echo: FALSE
+summary(modelo.glm)
+```
+
+
 Queda ver si el modelo puede modelar de buena forma el consumo diario de los peces. Para ello vamos a usar el paquete `DHARMa`. Lo que hace el paquete es simular los residuales del modelo GLM y los compara con los residuales obtenidos de los datos originales. Obteniendo las siguientes dos gráficas.
 
 
@@ -326,7 +323,85 @@ intervalos.confianza %>% kable(format = "pandoc", booktabs = TRUE)
 
 ## Comparación entre ambos modelos
 
-Podemos comparar ambos modelos
+Podemos comparar ambos modelos para ver cuál de todos es mejor. Primero comparemos la $R^2$ de ambos modelos. Para el modelo arreglado (`modelo_log`), se tiene que su $R^2$ vale `r summary(modelo_log)$r.squared`, mientras que el $R^2$ del modelo GLM vale `r 1-sum(modelo.glm$residuals^2)/sum((nrow(fishfood)-1)*var(fishfood$FoodCon))`. Entonces por el criterio $R^2$ tendríamos que escoger el modelo GLM ya que "explica" más varianza que el modelo lineal múltiple.
+
+Tambien comparemos la eficacia del cada método usando el **AIC**. El *AIC* (Criterio de Información de Akaike) es un criterio que sirve para comparar dos o más modelos. Esta es una penalización que toma en cuenta la cantidad de parámetros del modelo y la verosimilitud del modelo. La fórmula completa es de la forma
+
+$$
+\text{AIC}=-2\ln\left(\mathcal{L}\left(\hat{\beta};y_1,\dots,y_n,\phi\right)\right)+2(p+1)
+$$
+
+Donde $p$ es la cantidad de parámetros estimados. Si calculamos de forma ciega los AIC correspondientes, obtenemos:
+
+
+```{r}
+#| label: glm.firstAIC
+#| echo: FALSE
+
+modelos.AIC1 <- matrix(c(
+  AIC(modelo.glm), AIC(modelo_log)
+), nrow = 1)
+
+colnames(modelos.AIC1) <- c(
+  "\\textbf{Modelo GLM}",
+  "\\text{Modelo lineal múltiple}"
+)
+
+modelos.AIC1 %>% kable(booktabs = TRUE, format = "pandoc")
+```
+
+El criterio consiste en escoger el modelo con menor AIC, que en este caso sería el modelo lineal múltiple. Sin embargo, el modelo lineal múltiple estima $\mathbb{E}[\log_{10}(\mathtt{FoodCon})]$, mientras que el modelo GLM estima $\mathbb{E}[\mathtt{FoodCon}]$, lo que implica un cambio de escala en la variable respuesta. Ésto hace que el AIC salga más bajo de lo que es. Para ello vamos a calcular una nueva función de verosimilitud. Sea $Z=\log_{10}(Y)$ donde $Z\sim\text{N}\left(\mu_{z_i},\sigma^2\right)$, la verosimilitud calculada para Z es
+
+$$
+\mathcal{L}_Z\left(\mu_{Z_i},\sigma^2;z_1,\dots,z_n\right)=\prod_{i=1}^n f_{Z}\left(z_i;\mu_{z_i},\sigma^2\right)
+$$
+
+Para obtener el de $Y$ necesitamos la función de densidad $f_Y$. Para ello nos valemos de la relación y la función de distribución acumulada $F_Y$.
+
+$$
+\begin{align*}
+  F_Y(y)&=\Pr[Y\leq y]\\
+  &=\Pr\left[10^Z\leq y\right]\\
+  &=\Pr\left[Z\leq \log_{10}(y)\right]\\
+  &=F_Z(\log_{10}(y))
+\end{align*}
+$$
+
+Y con esto tenemos que $f_Y(y)=f_Z(\log_{10}(y))\cdot \frac{1}{\ln(10)y}$. Si definimos $y_i = 10^{z_i}$ obtenemos que
+
+$$
+\begin{align*}
+  \mathcal{L}_Y\left(\alpha,\beta;y_1,\dots,y_n\right)&=\prod_{i=1}^n f_Y(y_i;\mu_{z_i},\sigma^2)\\
+  &=\prod_{i=1}^n f_Z\left(\log_{10}(y_i);\mu_{z_i},\sigma^2\right)\cdot \frac{1}{\ln(10)y_i}\\
+  &=\frac{\prod_{i=1}^n f_Z(z_i;\mu_{z_i},\sigma^2)}{\ln(10)^n\prod_{i=1}^n y_i}\\
+  &=\frac{\mathcal{L}_Z\left(\mu_{Z_i},\sigma^2;z_1,\dots,z_n\right)}{\ln(10)^n\prod_{i=1}^n y_i}
+\end{align*}
+$$
+
+Y la log-verosimitud se convierte en
+
+$$
+\ell_Y\left(\alpha,\beta;y_1,\dots,y_n\right)=\ell_Z\left(\mu_{Z_i},\sigma^2;z_1,\dots,z_n\right)-n\ln(\ln(10))\sum_{i=1}^n \ln(y_i)
+$$
+
+Con eso volvemos a calcular el AIC corregido obteniendo:
+
+
+```{r}
+#| label: AIC.corregido
+#| echo: FALSE
+
+n <- nrow(fishfood)
+
+AIC.corregido <- -2*(as.numeric(logLik(modelo_log)) - n *log(log(10))-sum(log(fishfood$FoodCon)))+2*6
+
+modelos.AIC1[1,2] <- AIC.corregido
+
+modelos.AIC1 %>% kable(booktabs = TRUE, format = "pandoc")
+```
+
+Con ésto ya los modelos son comparables y se puede ver que el modelo GLM es mejor usando ese criterio.
+
 
 # Referencias
 

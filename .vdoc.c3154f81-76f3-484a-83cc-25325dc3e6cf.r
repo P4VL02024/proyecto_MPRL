@@ -253,6 +253,16 @@ modelo.glm <- glm(
 #
 #
 #
+#| label: glm.summary
+#| echo: FALSE
+summary(modelo.glm)
+#
+#
+#
+#
+#
+#
+#
 #| label: gl.verificacion
 #| echo: FALSE
 
@@ -306,7 +316,6 @@ glm.confint <- confint(glm.test2, level = 0.95)
 #| echo: FALSE
 #| warning: FALSE
 #| message: FALSE
-#| output: asis
 
 library(kableExtra)
 library(purrr)
@@ -317,13 +326,88 @@ rownames(intervalos.confianza) <- map(
   function(x){paste(r"(\texttt{)",x,"}")}
 )
 colnames(intervalos.confianza) <- c(
-  "Estimado",
-  "Límite inferior",
-  "Límite superior"
+  "\\textbf{Estimado}",
+  "\\textbf{Límite inferior}",
+  "\\textbf{Límite superior}"
 )
 
 intervalos.confianza %>% kable(format = "pandoc", booktabs = TRUE)
 #
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#| label: glm.firstAIC
+#| echo: FALSE
+
+modelos.AIC1 <- matrix(c(
+  AIC(modelo.glm), AIC(modelo_log)
+), nrow = 1)
+
+colnames(modelos.AIC1) <- c(
+  "\\textbf{Modelo GLM}",
+  "\\text{Modelo lineal múltiple}"
+)
+
+modelos.AIC1 %>% kable(booktabs = TRUE, format = "pandoc")
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#| label: AIC.corregido
+#| echo: FALSE
+
+n <- nrow(fishfood)
+
+logLik(modelo_log) - n *log(log(10))
+
 #
 #
 #

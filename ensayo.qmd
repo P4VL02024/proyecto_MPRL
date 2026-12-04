@@ -114,7 +114,17 @@ Estos outliers si nos van a causar problema pues en la matriz de correlación po
 
 
 # Modelo de Regresión Lineal Múltiple
+
+$$
+\begin{gathered}
+\mathtt{FoodCon} = \beta_0 + \beta_1\mathtt{MaxWt} + \beta_2\mathtt{Temp} + \beta_3\mathtt{AR} + \beta_4\mathbb{I}_{\mathtt{Food}=\mathtt{H}} + \varepsilon \\
+\varepsilon \sim \mathcal{N}(0, \sigma^2)
+\end{gathered}
+$$
+
 Para comenzar y ver en que estamos fallando hacemos el ajuste con el Modelo de Regresión Lineal Multiple.
+
+
 ```{r}
 #| label: lm.base
 #| fig-width: 8
@@ -145,6 +155,13 @@ Desde el análisis la matriz de dispersión nos está diciendo que variables son
 ## Corrección
 
 De forma natural por la asimetría de los datos y las escalas tan diferentes usamos la transformación logarítmica para los datos. La temperatura la dejamos igual para no hacer estas diferencias tan pequeñas. (Cabe recalcar que R tomó la variable `Food`, y esta se hace una indicadora.)
+
+$$
+\begin{gathered}
+\log_{10}(\mathtt{FoodCon}) = \beta_0 + \beta_1\log_{10}(\mathtt{MaxWt}) + \beta_2\mathtt{Temp} + \beta_3\log_{10}(\mathtt{AR}) + \beta_4\mathbb{I}_{\mathtt{Food}=\mathtt{H}} + \varepsilon \\
+\varepsilon \sim \mathcal{N}(0, \sigma^2)
+\end{gathered}
+$$
 ```{r}
 #| label: lm.modificado
 #| fig-width: 10

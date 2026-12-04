@@ -42,7 +42,7 @@ La siguiente es una tabla de todas las variables encontradas en la base de datos
 \end{tabular}
 ``` 
 
-## Estadística Descriptiva, gráficas y/o tablas correspondientes
+## Estadística Descriptiva
 
 ```{r}
 #| message: false
@@ -56,10 +56,6 @@ library(car)
 
 data("fishfood", package = "GLMsData")
 
-anyNA(fishfood)
-colSums(is.na(fishfood))
-sum(is.na(fishfood))
-
 summary(fishfood)
 
 ```
@@ -72,9 +68,6 @@ Comenzamos calculando la matriz de correlación y la de Dispersión para ver que
 
 ```{r}
 #| message: false
-#| fig-width: 8
-#| fig-height: 7
-#| out-width: "95%"
 library(GGally)
 library(ggplot2)
 library(corrplot)
@@ -89,23 +82,13 @@ matriz_cor <- round(cor(datos_num, use = "complete.obs"), 2)
 print(matriz_cor)
 
 
-
-corrplot(
-  matriz_cor,
-  method = "color",      
-  addCoef.col = "black", 
-  number.cex = 0.8,      
-  tl.col = "black"           
-)
-
-
 ```
 
 ```{r}
 #| label: fig-matriz-dispersion
 #| fig-cap: "Matriz de dispersión y correlaciones de Pearson"
-#| fig-width: 10
-#| fig-height: 9
+#| fig-width: 9
+#| fig-height: 7
 #| out-width: "100%"
 
 library(GGally)
@@ -132,26 +115,21 @@ Estos outliers si nos van a causar problema pues en la matriz de correlación po
 
 
 # Modelo de Regresión Lineal Múltiple
-Para comenzar y ver en que estamos fallando hacemos el ajuste ajuste con el Modelo de Regresión Lineal Multiple.
+Para comenzar y ver en que estamos fallando hacemos el ajuste con el Modelo de Regresión Lineal Multiple.
 ```{r}
-#| fig-width: 10
-#| fig-height: 9
+#| fig-width: 8
+#| fig-height: 7
 #| out-width: "100%"
 
 modelo_base <- lm(
   FoodCon ~ MaxWt + Temp + AR + Food,
   data = fishfood
 )
-
 summary(modelo_base)
 confint(modelo_base)
-
-# Diagnóstico de residuales
 par(mfrow = c(2, 2))
 plot(modelo_base)
 par(mfrow = c(1, 1))
-
-# Pruebas de supuestos
 shapiro.test(residuals(modelo_base))
 lmtest::bptest(modelo_base)
 car::vif(modelo_base)
@@ -200,6 +178,83 @@ Ahora si revisemos los supuestos para este modelo:
 
 ## Pruebas de Bondad de Ajuste
 
+Con `summary(modelo_log)`, ya nos da la prueba de hipótesis general, como el $p-value$ es menor al nivel de significancia podemos decir que el modelo en general es estadísticamente significativo.
+
+Seguimos con la tabla (ANOVA): 
+
+$$
+\begin{table}[htbp]
+\centering
+\renewcommand{\arraystretch}{1.5}
+\begin{tabular}{|l|c|c|c|c|}
+\hline
+\multicolumn{5}{|c|}{Análisis de Varianza (ANOVA)} \\
+\multicolumn{5}{|c|}{$H_0 : \boldsymbol{\beta} = \mathbf{0} \text{ \textit{vs.} } H_1 : \boldsymbol{\beta} \neq \mathbf{0}$} \\
+\hline
+Fuente de & Grados de & Suma de & Cuadrados & $F$ \\
+Variación & Libertad & Cuadrados & Medios & \\
+\hline
+Regresión & 4  & 5.3718 & 1.3430 & \\
+Error     & 28 & 1.4837 & 0.0530 & $25.344$ \\
+Total     & 32 & 6.8555 &        & \\
+\hline
+\end{tabular}
+\caption{Tabla de análisis de varianza para el modelo de regresión lineal múltiple de $\log_{10}(\text{FoodCon})$.}
+\label{tab:anova_modelo_log}
+\end{table}
+
+$$
+
+El coeficiente de determinación multiple $R^2$ en summary nos da un valor de $78.36\%$ y usando el $R^2$ ajustado el modelo explica el $75.27\%$ de la variabilidad de $\log_{10}(\text{FoodCon})$, además no hay una variabilidad grande entre las dos, por lo que no está sobreparametrizado.
+
+## Predicciones de nuevas observaciones:
+
+
+```{r}
+#| echo: false
+
+ic_log <- predict(modelo_log, interval = "confidence", level = 0.95)
+# Volviendo a la escala original de FoodCon (elevando 10 a la potencia)
+ic_original <- 10^ic_log
+
+
+# Intervalo de predicción al 95% en escala log10
+ip_log <- predict(modelo_log, interval = "prediction", level = 0.95)
+ip_original <- 10^ip_log
+tabla_intervalos <- data.frame(
+  Real   = fishfood$FoodCon,
+  Fit    = round(ic_original[, "fit"], 3),
+  IC_Inf = round(ic_original[, "lwr"], 3),
+  IC_Sup = round(ic_original[, "upr"], 3),
+  IP_Inf = round(ip_original[, "lwr"], 3),
+  IP_Sup = round(ip_original[, "upr"], 3)
+)
+tabla_plot <- tabla_intervalos[order(tabla_intervalos$Fit), ]
+tabla_plot$Obs <- 1:nrow(tabla_plot)
+
+ggplot(tabla_plot, aes(x = Obs)) +
+  # Banda del Intervalo de Predicción (95%)
+  geom_ribbon(aes(ymin = IP_Inf, ymax = IP_Sup, fill = "Predicción (95%)"), alpha = 0.25) +
+  # Banda del Intervalo de Confianza (95%)
+  geom_ribbon(aes(ymin = IC_Inf, ymax = IC_Sup, fill = "Confianza (95%)"), alpha = 0.45) +
+  # Línea de valores ajustados (Fit)
+  geom_line(aes(y = Fit, color = "Ajustado (Fit)"), linewidth = 0.8) +
+  # Puntos de los datos reales observados
+  geom_point(aes(y = Real, color = "Observado (Real)"), size = 2) +
+  scale_fill_manual(name = "Intervalos", values = c("Confianza (95%)" = "#2b5c8f", "Predicción (95%)" = "#7aa6d6")) +
+  scale_color_manual(name = "Valores", values = c("Ajustado (Fit)" = "#102a43", "Observado (Real)" = "#d64545")) +
+  labs(
+    title = "Ajuste e intervalos de confianza y predicción (95%)",
+    x = "Observaciones ordenadas por valor predicho",
+    y = "FoodCon (escala original)"
+  ) +
+  theme_minimal()
+```
+
+La gráfica compara los valores reales de $\text{FoodCon}$ (puntos rojos) frente a las estimaciones del modelo en escala original (línea sólida). El intervalo de confianza indica dónde se encuentra el promedio de todas las especies con esas características. El Intervalo de predicción indica el rango donde debería caer un pez individual nuevo con esas mismas características.
+
+El modelo dice que los peces que viven en aguas más cálidas, nadan más rápido (mayor AR) y tienen dietas menos densas en energía necesitan comer más en proporción a su peso, mientras que las especies de mayor tamaño (MaxWt) requieren proporcionalmente menos alimento por cada gramo de su cuerpo.
+
 # Modelo GLM
 
 Ahora, como un extra, vamos a ajustar un modelo lineal generalizado. Ya que la variable respuesta (`FoodCon`) es estrictamente positiva, usaremos la distribución Gamma como la distribución de `FoodCon`. Haciendo un símil con el modelo lineal anterior, usaremos la función liga logarítmica y haremos la misma transformación a las variables aleatorias. Entonces nuestro modelo es de la forma
@@ -216,7 +271,6 @@ $$
 ```{r}
 #| label: glm.ajustar
 #| include: FALSE
-
 library(multcomp)
 library(DHARMa)
 

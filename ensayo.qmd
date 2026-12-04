@@ -11,7 +11,7 @@ syntax-highlighting: github-dark
 bibliography: referencias.bib
 bibliographystyle: apa
 nocite: |
-    @.
+    @*
 table-of-contents: true
 format: pdf
 
@@ -45,71 +45,70 @@ La siguiente es una tabla de todas las variables encontradas en la base de datos
 ## Estadística Descriptiva
 
 ```{r}
+#| label: df.summary
+#| echo: FALSE
 #| message: false
 #| warning: false
-library(GLMsData)
-library(ggplot2)
 library(GGally)
+library(dplyr)
+library(ggplot2)
 library(corrplot)
 library(lmtest)
-library(car)
+library(GLMsData)
 
 data("fishfood", package = "GLMsData")
 
-summary(fishfood)
+str(fishfood)
 
 ```
 
 Primero revisamos si a la base de datos le faltan valores. En este caso nos dice que no encuentra ningún dato faltante. Después trabajamos con la función summary para ver las estadísticas descriptivas `MaxWt`, `Temp`, `AR`, `FoodCon`, al ser variables numéricas nos arrojan las estadísticas y en el caso de `Food` nos arroja el conteo de Herbívoros  y Carnívoros. 
 
-## Análisis univariado:
+## Análisis univariado
 
 Comenzamos calculando la matriz de correlación y la de Dispersión para ver que relaciones tiene $Y$ contra las otras variables a ser candidatas para las $X$.
 
 ```{r}
+#| label: df.corrplot
+#| warning: FALSE
+#| echo: FALSE
 #| message: false
-library(GGally)
-library(ggplot2)
-library(corrplot)
-library(lmtest)
-library(GLMsData)
-
-
-library(corrplot)
-
-datos_num <- fishfood[sapply(fishfood, is.numeric)]
-matriz_cor <- round(cor(datos_num, use = "complete.obs"), 2)
-print(matriz_cor)
-
-
+corrplot(
+  cor(fishfood %>% select(-Species, -Food)),
+  method = "color",
+  addCoef.col = "white",
+  number.cex = 0.7,
+  number.digits = 2,
+  tl.col = "black"
+)
 ```
 
 ```{r}
 #| label: fig-matriz-dispersion
+#| echo: FALSE
 #| fig-cap: "Matriz de dispersión y correlaciones de Pearson"
 #| fig-width: 9
 #| fig-height: 7
 #| out-width: "100%"
 
-library(GGally)
-library(ggplot2)
-
-pairs(datos_num, 
+pairs(fishfood %>% select(-Species, -Food), 
       main = "Matriz de Dispersión", 
       pch = 19, 
       col = rgb(0, 0, 1, 0.5)) 
 
 ```
 
-Podemos ver en la matriz de dispersión, que `FoodCon` vs. `MaxWt` que casi todos los puntos están pegados al 0 pero existe un outlier bastante grande, revisamos específicamente el outlier y nos dice que se trata de la especie Thunnus thynnus, haciendo una búsqueda rápida notamos que es mucho más pesada que las otras especies.
+Podemos ver en la matriz de dispersión, específicamente en `FoodCon` vs. `MaxWt`, que casi todos los puntos están pegados al 0 pero existe un outlier bastante grande, revisamos específicamente el outlier y nos dice que se trata de la especie *Thunnus thynnus* (atún común), haciendo una búsqueda rápida notamos que es mucho más pesada que las otras especies.
 
 ```{r}
+#| label: df.outlier
+#| echo: FALSE
 fishfood[which.max(fishfood$MaxWt), ]
 ```
 
-Para `FodCon` vs `Temp` A temperaturas bajas (10–15 °C) el consumo de alimento se mantiene bajo; en cambio, alrededor de los 25 °C los valores suben y se dispersan más. 
+Para `FodCon` vs `Temp`, se tiene que a temperaturas bajas (10–15 °C) el consumo de alimento se mantiene bajo; en cambio, alrededor de los 25 °C los valores suben y se dispersan más. 
 
-Ya para concluir `FodCon`vs `AR`La mayoría de los datos se concentran entre 1 y 4, donde ocurren los consumos más altos, mientras que hay dos puntos atípicos cerca de 9–10 con consumo bajo. Viendo la impresión de la consola este outlier coincide.
+Finalmente comparamos `FodCon` y `AR`. la mayoría de los datos se concentran entre 1 y 4, donde ocurren los consumos más altos, mientras que hay dos puntos atípicos cerca de 9–10 con consumo bajo. Viendo la impresión de la consola este outlier coincide.
 
 Estos outliers si nos van a causar problema pues en la matriz de correlación podemos ver que justo esas dos variables son las que tienen correlación cercana a 0, es decir no hay relación lineal clara.
 
@@ -117,6 +116,7 @@ Estos outliers si nos van a causar problema pues en la matriz de correlación po
 # Modelo de Regresión Lineal Múltiple
 Para comenzar y ver en que estamos fallando hacemos el ajuste con el Modelo de Regresión Lineal Multiple.
 ```{r}
+#| label: lm.base
 #| fig-width: 8
 #| fig-height: 7
 #| out-width: "100%"
@@ -146,6 +146,7 @@ Desde el análisis la matriz de dispersión nos está diciendo que variables son
 
 De forma natural por la asimetría de los datos y las escalas tan diferentes usamos la transformación logarítmica para los datos. La temperatura la dejamos igual para no hacer estas diferencias tan pequeñas. (Cabe recalcar que R tomó la variable `Food`, y esta se hace una indicadora.)
 ```{r}
+#| label: lm.modificado
 #| fig-width: 10
 #| fig-height: 9
 #| out-width: "100%"
@@ -182,8 +183,10 @@ Con `summary(modelo_log)`, ya nos da la prueba de hipótesis general, como el $p
 
 Seguimos con la tabla (ANOVA): 
 
-$$
-\begin{table}[htbp]
+
+```{=latex}
+
+\begin{table}[H]
 \centering
 \renewcommand{\arraystretch}{1.5}
 \begin{tabular}{|l|c|c|c|c|}
@@ -200,10 +203,10 @@ Total     & 32 & 6.8555 &        & \\
 \hline
 \end{tabular}
 \caption{Tabla de análisis de varianza para el modelo de regresión lineal múltiple de $\log_{10}(\text{FoodCon})$.}
-\label{tab:anova_modelo_log}
 \end{table}
 
-$$
+```
+
 
 El coeficiente de determinación multiple $R^2$ en summary nos da un valor de $78.36\%$ y usando el $R^2$ ajustado el modelo explica el $75.27\%$ de la variabilidad de $\log_{10}(\text{FoodCon})$, además no hay una variabilidad grande entre las dos, por lo que no está sobreparametrizado.
 
@@ -211,7 +214,10 @@ El coeficiente de determinación multiple $R^2$ en summary nos da un valor de $7
 
 
 ```{r}
+#| label: lm.confint
 #| echo: false
+#| message: FALSE
+#| warning: FALSE
 
 ic_log <- predict(modelo_log, interval = "confidence", level = 0.95)
 # Volviendo a la escala original de FoodCon (elevando 10 a la potencia)
@@ -251,7 +257,7 @@ ggplot(tabla_plot, aes(x = Obs)) +
   theme_minimal()
 ```
 
-La gráfica compara los valores reales de $\text{FoodCon}$ (puntos rojos) frente a las estimaciones del modelo en escala original (línea sólida). El intervalo de confianza indica dónde se encuentra el promedio de todas las especies con esas características. El Intervalo de predicción indica el rango donde debería caer un pez individual nuevo con esas mismas características.
+La gráfica compara los valores reales de $\text{FoodCon}$ (puntos rojos) frente a las estimaciones del modelo en escala original (línea sólida). El intervalo de confianza indica dónde se encuentra el promedio de todas las especies con esas características. El intervalo de predicción indica el rango donde debería caer un pez individual nuevo con esas mismas características.
 
 El modelo dice que los peces que viven en aguas más cálidas, nadan más rápido (mayor AR) y tienen dietas menos densas en energía necesitan comer más en proporción a su peso, mientras que las especies de mayor tamaño (MaxWt) requieren proporcionalmente menos alimento por cada gramo de su cuerpo.
 
@@ -323,12 +329,32 @@ H_0&:\beta_i=0\ \forall i=1,\dots,4&H_a&:\exists \beta_i,\ \beta_i\neq 0
 \end{aligned}
 $$
 
-Es decir, se probará que existe linealidad en el modelo. Para ello usaremos el paquete `multcomp`, hecho para trabajar con pruebas de hipótesis simultáneas.
+Es decir, se probará que existe linealidad en el modelo. Para ello usaremos el paquete `multcomp`, hecho para trabajar con pruebas de hipótesis simultáneas, ya que recordemos que la prueba es equivalente a:
+
+$$
+\begin{aligned}
+H_0&:\begin{pmatrix}
+0 & 1 & 0 & 0 & 0\\
+0 & 0 & 1 & 0 & 0\\
+0 & 0 & 0 & 1 & 0\\
+0 & 0 & 0 & 0 & 1\\
+\end{pmatrix}\begin{pmatrix}
+\beta_0\\\beta_1\\\beta_2\\\beta_3\\\beta_4
+\end{pmatrix}=\vec{0}&H_a&:\begin{pmatrix}
+0 & 1 & 0 & 0 & 0\\
+0 & 0 & 1 & 0 & 0\\
+0 & 0 & 0 & 1 & 0\\
+0 & 0 & 0 & 0 & 1\\
+\end{pmatrix}\begin{pmatrix}
+\beta_0\\\beta_1\\\beta_2\\\beta_3\\\beta_4
+\end{pmatrix}\neq\vec{0}
+\end{aligned}
+$$
 
 
 ```{r}
 #| label: glm.linealidad
-#| output: FALSE
+#| include: FALSE
 
 glm.test1 <- glht(
   modelo.glm,
@@ -398,7 +424,7 @@ modelos.AIC1 <- matrix(c(
 
 colnames(modelos.AIC1) <- c(
   "\\textbf{Modelo GLM}",
-  "\\text{Modelo lineal múltiple}"
+  "\\textbf{Modelo lineal múltiple}"
 )
 
 modelos.AIC1 %>% kable(booktabs = TRUE, format = "pandoc")
@@ -454,8 +480,83 @@ modelos.AIC1[1,2] <- AIC.corregido
 modelos.AIC1 %>% kable(booktabs = TRUE, format = "pandoc")
 ```
 
-Con ésto ya los modelos son comparables y se puede ver que el modelo GLM es mejor usando ese criterio.
+Con ésto ya los modelos son comparables y se puede ver que el modelo GLM es mejor usando ese criterio. Finalmente podemos de igual forma agregar los intervalos de confianza.
 
+
+```{r}
+#| label: comp.confint
+#| echo: FALSE
+#| warning: false
+
+
+mat <- cbind(1,fishfood %>%
+dplyr::select(-Species, -FoodCon) %>%
+mutate(
+  Food = Food == "H",
+  MaxWt = log10(MaxWt),
+  AR = log10(AR)
+) %>%
+as.matrix())
+
+glm.conf <- round(exp(confint(
+  glht(
+    modelo.glm,
+    linfct = mat
+  )
+)$confint),3)
+
+ggplot() +
+geom_jitter(
+  aes(
+    x = 1:nrow(fishfood),
+    y = fishfood$FoodCon,
+    colour = "Observado"
+  ),
+) +
+geom_jitter(
+  aes(
+    x = 1:nrow(fishfood),
+    y = glm.conf[,1],
+    colour = "Ajustado"
+  ),
+) +
+geom_ribbon(
+  aes(
+    x = 1:nrow(fishfood),
+    ymin = glm.conf[,2],
+    ymax = glm.conf[,3],
+    fill = "Modelo GLM"
+  ),
+  alpha = 0.4
+) +
+geom_ribbon(
+  aes(
+    x = 1:nrow(fishfood),
+    ymin = glm.conf[,2],
+    ymax = glm.conf[,3],
+    fill = "Modelo GLM"
+  ),
+  alpha = 0.4
+) +
+geom_ribbon(
+  aes(
+    x = 1:nrow(fishfood),
+    ymin = ic_original[,2],
+    ymax = ic_original[,3],
+    fill = "Modelo lineal"
+  ),
+  alpha = 0.2
+) +
+labs(
+  fill = "Tipo de modelo",
+  colour = "Tipo de dato",
+  x = "Número de observaciones",
+  y = "Consumo diario de cada pez",
+  title = "Intervalos de confianza\n para el consumo de los peces"
+)
+```
+
+Parece ser que los intervalos de confianza del GLM son más grandes que los del modelo lineal.
 
 # Referencias
 
